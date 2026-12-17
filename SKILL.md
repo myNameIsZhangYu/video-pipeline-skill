@@ -147,6 +147,7 @@ node "$SKILL/scripts/burn-subtitles.mjs" \
 - 字幕：从 `成片.srt` 取落在各句段内的 cue，映射到切片时间轴，**直接画在竖屏画面内**（底部约 560px 留给字幕+平台 UI：单行 43px、离底约 300px、半透明底）；同时导出 `.srt`。
 - 画面**不要裁横版图**：按竖屏重排版式（hook / tier / bad / quote / stat / bigtwo / end 这类文本卡）；顶栏品牌 + 切片号 + 进度线。
 - 参考实现（项目内）：`opener/scripts/render-slices.mjs` + `opener/src/slices/PortraitSlice.tsx` + `选题/第1集_竖屏切片配置.json`；输出 `out/slices/<id>.mp4` + `.srt`。验收：30–60s、自带头尾结论、字幕单行 PASS。
+- **竖屏长版**（整集 9:16）：同一套组件，**一句口播 = 一屏**（句数 + 微片头 = 幕数）；音轨直接抽正片整轨、字幕直接复用成片时间轴 SRT（不重算时间）；每幕 start = 本句起点、end = 下一秒起点（无黑屏）。参考 `opener/scripts/render-episode-portrait.mjs` + `选题/第1集_竖屏全集配置.json`。同样是手机阅读的字幕安全区。
 
 ## 3. 下一集 / 新项目（最小步骤）
 

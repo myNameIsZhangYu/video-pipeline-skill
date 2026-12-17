@@ -208,3 +208,11 @@ ffmpeg -v error -y -ss 8 -i out/episode-subbed-1920x1080.mp4 -frames:v 1 frames/
 - `audio` 为 `[]` 时用 `sec` 静音定长；`sentences` 是 `timing.json` 里该文件句子的下标。
 - 输出：`out/slices/<id>.mp4`、`<id>.srt`、`<id>.plan.json`；参考实现脚本 `opener/scripts/render-slices.mjs`。
 - 坑：Remotion 临时目录用系统 TEMP；不可写（如缓存目录权限）会报 `pre-encode.mp4 Permission denied` —— 包装脚本开头把 `TMP/TEMP/TMPDIR` 设到工程内 `.tmp` 再渲染。
+
+### 6.3 竖屏长视频（整集 9:16）
+- **一句口播 = 一屏**：N 句 → N 幕（+ 中间插入片段如微片头各算一幕）。幕边界：首幕 start=0；其余 start = 该句的 film 起点（`timing.json` 的段内时间 + 前面所有 wav 累计 + 插入片段偏移）；end = 下一幕 start；最后一幕 end = 成片总长。这样停顿被前一屏自然盖住，无黑屏。
+- **音轨**：不重拼，直接从正片（如 `episode-rough-*.mp4`）抽一条完整 wav：`ffmpeg -i film.mp4 -vn -ac 2 -ar 44100 -c:a pcm_s16le full.wav`；正片里的钩子/微片头音效全保留。
+- **字幕**：直接复用成片时间轴 SRT（已含插入片段偏移，且是单行 cue），不用重新映射；套进竖屏底部安全区。
+- **画面**：复用竖屏切片组件；长片每 2–10 秒换一屏，靠 `hook/list/quote/tier/bad/stat/bigtwo/who/end` 这些竖屏文本卡收集信息；不套横版图。无口播的幕（如插入片段）用 `video`（1.2s 微片头竖版）或品牌卡。
+- 校验：幕数 = 句数 + 插入片段数；`sum(幕时长帧) = 成片总帧`；字幕 `check-srt` 仍 PASS；抽帧每个 type 至少 1 张看溢出。
+- 参考实现：`opener/scripts/render-episode-portrait.mjs`、`opener/src/slices/PortraitSlice.tsx`、`选题/第1集_竖屏全集配置.json`；输出 `out/ep01-vertical-1080x1920.mp4`（+ `.srt` / `.plan.json`）。
