@@ -1,0 +1,44 @@
+{
+  "_note": "粗剪配置模板（复制到 选题/第N集_粗剪配置.json 后改）。块时长 = 口播 wav 实际时长；缺 wav 才用 placeholderSec。visuals 按顺序切块内时间：带 sec=固定秒；不带=平分剩余。素材：口播=素材/口播/，出镜=素材/出镜/，图=选题/图解/，video=opener/out/。",
+  "id": "epXX",
+  "title": "第 N 集主题",
+  "fps": 30,
+  "blocks": [
+    {
+      "id": "hook",
+      "voice": "00-钩子.wav",
+      "placeholderSec": 25,
+      "visuals": [
+        { "video": "hook-bars-5s-1920x1080.mp4", "sec": 5, "muted": false },
+        { "kinetic": "cost", "sec": 7.26 },
+        { "kinetic": "roadmap", "sec": 9.94 },
+        { "kinetic": "tease" }
+      ]
+    },
+    {
+      "id": "promise",
+      "voice": "01-承诺.wav",
+      "placeholderSec": 16,
+      "visuals": [{ "kinetic": "promise" }]
+    },
+    { "id": "micro", "clip": "opener-micro-1920x1080.mp4" },
+    {
+      "id": "who",
+      "voice": "02-我是谁.wav",
+      "placeholderSec": 12,
+      "visuals": [{ "kinetic": "who" }]
+    },
+    {
+      "id": "constraint",
+      "voice": "03-约束.wav",
+      "placeholderSec": 25,
+      "visuals": [{ "image": "01-对比-两种结局.png" }]
+    },
+    {
+      "id": "end",
+      "voice": "17-结尾.wav",
+      "placeholderSec": 18,
+      "visuals": [{ "kinetic": "end" }]
+    }
+  ]
+}
