@@ -145,6 +145,11 @@ def _split_long(c: str, width: int) -> tuple[str, str]:
     for cut in range(len(c) // 2, int(width * 0.45), -1):
         if c[cut - 1] == " " or c[cut : cut + 1] == " " or c[cut - 1] in "，。！？、；：…—,.!?;:":
             return c[:cut].strip(), c[cut:].strip()
+    # 回落：优先靠近 width 的自然边界，且两边都要有正文——避免切出一个只有「。」的 cue
+    for cut in range(min(width, len(c) - 1), 0, -1):
+        if c[cut - 1] == " " or c[cut : cut + 1] == " " or c[cut - 1] in "，。！？、；：…—,.!?;:":
+            if norm_chars(c[:cut]) and norm_chars(c[cut:]):
+                return c[:cut].strip(), c[cut:].strip()
     return c[:width], c[width:]
 
 
@@ -373,6 +378,14 @@ def main() -> None:
                 subs[i] = (s, ns - 0.02, t)
             elif e > ns:
                 subs[i] = (s, max(s + 0.1, ns - 0.02), t)
+
+        # 过短（<0.5s）的 cue：后面有空间就向后补到 0.55s（check-srt 要求 ≥0.5s）
+        MIN_DUR = 0.55
+        for i, (s, e, t) in enumerate(subs):
+            if e - s >= MIN_DUR:
+                continue
+            limit = subs[i + 1][0] - 0.02 if i + 1 < len(subs) else s + MIN_DUR
+            subs[i] = (s, max(e, min(s + MIN_DUR, limit)), t)
 
         # 按段归到文件（相对时间）——timing.json 保持「逐句」，给动效用
         for (wav, text, a, b), tt in zip(script_sents, times):

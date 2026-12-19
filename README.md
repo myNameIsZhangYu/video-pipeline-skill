@@ -4,6 +4,8 @@
 本目录是 **Agent Skills 标准结构**（`SKILL.md` + `scripts/` + `templates/` + `references/`），不依赖某个宿主
 的专有工具；`SKILL.md` 是入口，其余按需读。
 
+> **2026-12-19 更新**：交付物改为「横屏全集 + 竖屏全集」（竖屏切片已废弃）；字幕改为**跟实际音频**（用户口语化录音，稿子只作参考）；新增响度统一 -14 LUFS 标准步骤。当前主力 SOP 见 `references/case-ep05.md`；旧 EP.01 案例与切片流程保留作参考。
+
 ## 安装到不同 agent / 宿主
 
 把整个 `video-pipeline/` 文件夹复制到对应位置即可（**保持目录结构**，`SKILL.md` 里的路径都是相对本目录的）：
@@ -37,7 +39,8 @@ video-pipeline/
     ├─ pipeline-details.md  算法、字段、实现细节
     ├─ remotion-reference.md 参考合成器（Episode 组件与脚本约定）
     ├─ troubleshooting.md   坑与修法
-    └─ case-ep01.md         EP.01 实测案例（数字/时间轴/命令）
+    ├─ case-ep05.md         当前主力 SOP（字幕跟音频/微片头/横屏+竖屏全集/响度统一）
+    ├─ case-ep01.md         EP.01 实测案例（数字/时间轴/命令）
     └─ case-ep01-script.txt 案例口播稿原文
 ```
 
@@ -66,6 +69,7 @@ node scripts/check-srt.mjs <任意一行一条的 .srt>
 - `burn-subtitles.mjs`：在 EP.01 成片（5:52, 1080p）上 `--dry` 与真实烧录均通过（音频 copy）
 - 模板 JSON 解析通过；`kinetic-card.example.tsx` 仅示例（需在你的 Remotion 工程中编译）
 - 详情与数字见 `references/case-ep01.md`
+- **EP.05（2026-12-19）**：完整跑通新 SOP——ASR 校准字幕稿（命中 93%）→ 横屏 12 卡粗剪 → 烧字幕 → 竖屏全集（60 幕）→ 双版响度统一 **-14.1 LUFS / TP -0.9 dBTP**；细节见 `references/case-ep05.md`
 
 ## 版本 / 兼容性
 

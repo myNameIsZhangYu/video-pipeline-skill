@@ -46,8 +46,9 @@ Windows/PowerShell、虚拟环境、国内镜像、模型目录等见 `reference
 ```
 
 - `##` = 一个录音文件；标题里必须含 `xxx.wav`（脚本用 `([\w\u4e00-\u9fff.-]+\.wav)` 提取）。
-- 标题下**一句一行**（句末标点保留）；字幕 100% 用这里的文字，技术词不会错。
-- 录的时候改了词 → 改这个文件；不要另起版本。
+- 标题下**一句一行**（句末标点保留）。
+- **字幕口径（2026-12-19 起）**：用户录音时会按人类习惯**口语化**地读，实际音频常与稿子字面不同（换词、加语气词、省略）。字幕必须跟**实际音频**：先跑一遍 ASR（存字级 JSON），把稿子逐句改成「音频忠实版」字幕稿（只改用词、不动分段/句数/数据口径），再用它对齐。**不要硬套稿子文字**，也不要覆盖用户的手改稿——稿子本身只作录音参考。画面/图解/信息卡的文案**独立于口播**，保持专业、详细、完整的技术口径，不随口语化简化。
+- 录完又改词 → 改的是音频字幕稿并重新对齐；不要手工改 SRT。
 
 ### 1.2 录音 WAV（`$VOICE`）
 
@@ -141,36 +142,68 @@ node "$SKILL/scripts/burn-subtitles.mjs" \
 - [ ] 字幕框：单行、可读、`成片-影片时间.srt` 的时间与口播对齐（句首 ±0.2s）
 - [ ] 数字口径一致（口播、数据图、动效卡、结果表同源、同一次数据）
 
-### 2.6 竖屏切片（手机观看，可选）
+### 2.6 竖屏全集（9:16，默认交付；切片已废弃）
 
-- 用同一批 wav 按句截取拼 30–60s 的 **1080×1920** 切片：句段来自 `timing.json`（文件+句索引），截取（20ms 淡入出）+ 句间 0.28s、头尾 0.35/0.6s；每幕时长由音频长度决定。
-- 字幕：从 `成片.srt` 取落在各句段内的 cue，映射到切片时间轴，**直接画在竖屏画面内**（底部约 560px 留给字幕+平台 UI：单行 43px、离底约 300px、半透明底）；同时导出 `.srt`。
-- 画面**不要裁横版图**：按竖屏重排版式（hook / tier / bad / quote / stat / bigtwo / end 这类文本卡）；顶栏品牌 + 切片号 + 进度线。
-- 参考实现（项目内）：`opener/scripts/render-slices.mjs` + `opener/src/slices/PortraitSlice.tsx` + `选题/第1集_竖屏切片配置.json`；输出 `out/slices/<id>.mp4` + `.srt`。验收：30–60s、自带头尾结论、字幕单行 PASS。
-- **竖屏长版**（整集 9:16）：同一套组件，**一句口播 = 一屏**（句数 + 微片头 = 幕数）；音轨直接抽正片整轨、字幕直接复用成片时间轴 SRT（不重算时间）；每幕 start = 本句起点、end = 下一秒起点（无黑屏）。参考 `opener/scripts/render-episode-portrait.mjs` + `选题/第1集_竖屏全集配置.json`。同样是手机阅读的字幕安全区。
+> **2026-12-19 起：每集只交付横屏全集 + 竖屏全集，不再制作竖屏切片。** 旧切片流程留在 `references/pipeline-details.md §6.1–6.2`（不再维护）。
+
+- **一句口播 = 一屏**（句数 + 微片头 = 幕数）；音轨直接抽正片整轨、字幕直接复用「影片时间」SRT（不重算时间）；每幕 start = 本句起点、end = 下一幕起点（无黑屏）。
+- 配置 `选题/第n集_竖屏全集配置.json`：`scenes[]` 的 `ref = "<wav>#<句索引>"` 必须唯一且全覆盖；场景类型 `hook / stat / tier / list / bigtwo / bad / quote / who / end / video`。**`end` 场景必须用 `lines`+`sub`**（用 `q`/`next` 会让 PortraitSlice 的 Rich 崩）。
+- 命令（`--timing/--srt` 传**项目相对路径**，脚本内部按工程根解析）：
+  ```bash
+  cd "$WS/opener"
+  node scripts/render-episode-portrait.mjs --no-render \
+    --config "../选题/第n集_竖屏全集配置.json" --out out/epNN-vertical-1080x1920.mp4 \
+    --audio-from out/epNN-rough-1920x1080.mp4 \
+    --timing "选题/实验/data/timing-epNN.json" \
+    --srt "选题/实验/data/成片-epNN-影片时间.srt" \
+    --micro-src out/epNN-micro-1080x1920.mp4
+  # --no-render 只出 plan/srt；去掉即渲染
+  ```
+- 字幕安全区：竖屏底部 ~1360–1920 留给字幕 + 平台 UI；横屏 1080p 字幕带 y≈985–1065。
+
+### 2.7 响度统一（-14 LUFS，默认交付）
+
+> 每集横屏 + 竖屏两版成片都统一到 **-14 LUFS / TP ≤ -1.0 dBTP**。实测 `loudnorm` 单遍只能到 -15.4 LUFS、两遍 linear -15.5；**用「预限幅 → 增益 → 后限幅」**（调参记录：`references/case-ep05.md §2`）：
+
+```bash
+ffmpeg -y -i rough.mp4 -i vertical.mp4 -filter_complex \
+ "[0:a]alimiter=limit=-4.5dB:level=false,volume=8.0dB,alimiter=limit=-1.0dB:level=false[a0];\
+  [1:a]alimiter=limit=-4.5dB:level=false,volume=8.0dB,alimiter=limit=-1.0dB:level=false[a1]" \
+ -map 0:v -map "[a0]" -c:v copy -c:a aac -b:a 192k -ar 48000 subbed-loud.mp4 \
+ -map 1:v -map "[a1]" -c:v copy -c:a aac -b:a 192k -ar 48000 vertical-loud.mp4
+```
+
+- `-c:v copy` 不重编码；增益按源响度调（先实测，再迭代 1–2 次）。
+- **顺序不能反**：先限幅再加增益（反了削波）；`level=false` 防 alimiter 自动归一化。
+- 校验：`ffmpeg -i out.mp4 -af loudnorm=print_format=summary -f null -` 读 Input Integrated / True Peak。
 
 ## 3. 下一集 / 新项目（最小步骤）
 
-1. 写稿 → 按 `templates/script.template.txt` 建 `$SCRIPT`（`##` 分段，一句一行）。
-2. 录 WAV 到 `$VOICE`（同名）；出镜可选。
-3. `subtitle.py` → `成片-影片时间.srt`（按需 `--shift-*`）+ `timing.json`；`check-srt.mjs`。
-4. 图 / 动效卡 / 片段：数据图走主口径 JSON；新卡按 `templates/kinetic-card.example.tsx` 写并注册；复用旧卡要改文案。
-5. 抄 `templates/episode-config.template.json` → `$CONFIG`；`--dry` → 单块 `--only` 预览 → 全片 render。
-6. `burn-subtitles.mjs` 烧字幕 → 抽帧验收。
+1. 写稿 → `$SCRIPT`（`##` 分段，一句一行）；微片头脚本用 inputProps 覆盖 episode/topic（**不改 brand.json**）。
+2. 录 WAV 到 `$VOICE/EP<n>/`（同名）；出镜可选。
+3. ASR 原始转写 → 人工改出「音频忠实版」字幕稿 → `subtitle.py` 对齐 → `成片-影片时间.srt`（按需 shift 微片头）+ `timing.json`；`check-srt.mjs` PASS。
+4. 横屏图解：`EpNNSlides.tsx`（每集约 12 张专业卡）+ `epNN-motion-entry.tsx` + `render-epNN-motion.mjs`（先 `--only 01` 冒烟抽帧，再全渲）。
+5. 粗剪：`第n集_粗剪配置_动效.json`（每段一个 motion clip `fit:"media"`；micro 块插在 `01-承诺` 后）；`--voice-dir 素材/口播/EP<n>`（**项目相对**）→ `--dry` 查素材齐全 → 全渲 rough。
+6. `burn-subtitles.mjs` 烧字幕 → `check-srt` / ffprobe / 抽帧验收。
+7. 竖屏全集：`第n集_竖屏全集配置.json`（一句一幕）→ `--no-render` 出 plan → 全渲。
+8. **响度统一**（§2.7）→ 交付 `*-loud.mp4` 两版。
 
-换集要改的常量（EP.01 的例外项都列在 `references/case-ep01.md`）：配置默认路径、图/卡清单与文案、数据 JSON 路径、钩子与录屏片段来源、微片头插入点和时长、口播里的数字。
+换集要改的常量：微片头 episode/topic、图/卡清单与文案、数据 JSON 路径、微片头插入点和时长、口播里的数字。完整 SOP 与实测路径见 `references/case-ep05.md`；EP.01 kinetic 卡那套见 `references/case-ep01.md`。
 
 ## 4. 资源索引
 
 - 脚本：`scripts/subtitle.py`、`scripts/check-srt.mjs`、`scripts/burn-subtitles.mjs`
 - 模板：`templates/script.template.txt`、`templates/episode-config.template.json`、`templates/kinetic-card.example.tsx`
-- 参考：`references/environment.md`（依赖/安装/环境变量）、`references/pipeline-details.md`（算法/字段/实现细节）、`references/remotion-reference.md`（合成器参考实现与最小代码）、`references/troubleshooting.md`（坑）、`references/case-ep01.md`（已验证案例与数字）
+- 参考：`references/environment.md`（依赖/安装/环境变量）、`references/pipeline-details.md`（算法/字段/实现细节）、`references/remotion-reference.md`（合成器参考实现与最小代码）、`references/troubleshooting.md`（坑）、`references/case-ep05.md`（**当前主力 SOP**：字幕跟音频 / 微片头 / 横屏+竖屏全集 / 响度统一 / 实测路径）、`references/case-ep01.md`（EP.01 kinetic 卡案例）
 - 安装到各 agent：`README.md`
 
 ## 5. 反模式（见到就停）
 
 - 手填图里的数字 / 读 `latest.json` 当口径 / 用浮点差 818.4 这类数。
 - 字幕一句一条多行、或一段 3–4 行一次闪出；烧字用错时间轴 SRT（`成片.srt` vs `成片-影片时间.srt`）。
+- **字幕硬套口播稿**（用户口语化录音后字面必然不同）；覆盖用户手改稿。
+- 交付竖屏切片（已废弃）；交付未做响度统一的成片（以 loud 版为准）。
+- 竖屏 `end` 场景用 `q`/`next` 字段（Rich 会崩）；`--voice-dir/--timing/--srt` 传 `../` 开头路径（会被拼错）。
 - 用字数硬折分镜时长（一定要以实测语速/真实 wav 时长为准）。
 - 报段号/打板说话录进 wav；用 MP3；把口播稿改完不更新 txt。
 - 让 Remotion 自带精简 ffmpeg 去烧字幕 / loudnorm。

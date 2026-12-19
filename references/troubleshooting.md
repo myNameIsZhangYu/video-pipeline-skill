@@ -103,3 +103,18 @@
   → 这些会被 ASR 当字幕、或留在整段出镜原声里；改成手拍板、直接开读。
 - **口播稿改了但字幕还是旧词**
   → 改 `口播稿.txt` 后重新跑 `subtitle.py`；不要手工改 SRT。
+
+## 口语化录音 / 字幕跟音频（2026-12-19 起）
+
+- **用户录音与稿子字面不同（换词、加语气词）**
+  → 字幕必须跟**实际音频**：先跑 ASR 存字级 JSON，把稿子逐句改成「音频忠实版」字幕稿（只改用词、不动分段/句数/数据口径），再对齐。不要硬套稿子；不要覆盖用户手改稿。
+- **ASR 错得离谱（“结果断言”→“50个男人我整理过”）**
+  → `base` 模型太弱。用 `small` + `initial_prompt` 带上本集术语（工具名/工单号/专有词）；命中仍低就人工按 ASR 逐句校字幕稿。
+- **响度统一 loudnorm 单遍只有 -15.4 LUFS**
+  → dynamic 模式不达标。用 `alimiter=limit=-4.5dB:level=false → volume=N dB → alimiter=limit=-1.0dB:level=false`（预限幅→增益→后限幅，顺序不能反），增益按源响度迭代；EP05：源 -20.7 LUFS → 8.0dB → -14.1 LUFS / TP -0.9。详见 `case-ep05.md §2`。
+- **竖屏渲染 90% 崩 `Rich: Cannot read properties of undefined (reading 'map')`**
+  → 竖屏配置里 `end` 场景用了 `q`/`next` 字段（旧切片版字段）。`end` 必须用 `lines` + `sub`。
+- **`--voice-dir ../素材/...` 或 `--timing ../选题/...` 找不到文件**
+  → `render-episode.mjs` 用 cwd、`render-episode-portrait.mjs` 用工程根 resolve；都应传**项目相对路径**（`素材/口播/EP05`、`选题/实验/data/...`）。
+- **ffmpeg 抽单帧报 "does not contain an image sequence pattern"**
+  → 新版 ffmpeg 抽单帧要加 `-update 1`。
